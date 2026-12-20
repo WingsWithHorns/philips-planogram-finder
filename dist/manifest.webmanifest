@@ -1,0 +1,9 @@
+{
+  "name": "Philips Planogram Finder",
+  "short_name": "Bulb Finder",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f8f5",
+  "theme_color": "#07536a"
+}
