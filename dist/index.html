@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07536a">
+  <title>Philips Planogram Finder</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <style>
+    :root { --ink:#10252c; --muted:#5b6b6f; --line:#d8e0df; --sea:#07536a; --aqua:#28a6aa; --sun:#f4c95d; --paper:#f7f8f5; --card:#fff; --good:#167056; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:linear-gradient(160deg,#eaf5f3 0,#f7f8f5 48%); color:var(--ink); font:16px/1.4 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    main { width:min(100%,680px); margin:auto; padding:calc(24px + env(safe-area-inset-top)) 18px calc(32px + env(safe-area-inset-bottom)); }
+    header { display:flex; align-items:center; gap:13px; margin:0 0 24px; }
+    .mark { width:48px; height:48px; display:grid; place-items:center; background:var(--sea); border-radius:15px; font-size:28px; box-shadow:0 8px 22px #07536a33; }
+    h1 { font-size:1.42rem; line-height:1.1; margin:0; letter-spacing:-.02em; }
+    header p { margin:3px 0 0; color:var(--muted); font-size:.9rem; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:18px; box-shadow:0 10px 30px #153b3e0c; }
+    label { display:block; font-weight:700; margin-bottom:8px; }
+    .hint { color:var(--muted); margin:0 0 13px; font-size:.9rem; }
+    .entry { display:flex; gap:10px; }
+    input { min-width:0; flex:1; border:2px solid #b9cdca; border-radius:13px; padding:13px 14px; color:var(--ink); background:#fff; font:700 1.3rem/1 monospace; letter-spacing:.1em; }
+    input:focus { outline:none; border-color:var(--aqua); box-shadow:0 0 0 4px #28a6aa26; }
+    button { border:0; border-radius:13px; padding:0 17px; min-height:48px; color:#fff; background:var(--sea); font:700 1rem system-ui,sans-serif; cursor:pointer; }
+    button:active { transform:translateY(1px); }
+    button.secondary { margin-top:12px; width:100%; color:var(--sea); background:#e2f1ef; }
+    .camera { overflow:hidden; margin-top:14px; border-radius:15px; background:#10252c; }
+    video { width:100%; max-height:330px; display:block; object-fit:cover; }
+    .camera-bar { padding:10px 12px; color:#e6fbf8; font-size:.9rem; }
+    .hidden { display:none !important; }
+    #notice { min-height:24px; margin:10px 2px 0; color:var(--muted); font-size:.9rem; }
+    .result { margin-top:20px; }
+    .eyebrow { margin:0 0 7px; color:var(--good); font-size:.8rem; font-weight:800; letter-spacing:.09em; text-transform:uppercase; }
+    .product { margin:0; font-size:1.35rem; line-height:1.2; letter-spacing:-.02em; }
+    .ids { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 17px; }
+    .pill { border:1px solid #cce4e1; border-radius:999px; padding:5px 9px; background:#f3fbfa; color:#24545a; font:700 .84rem monospace; }
+    .location { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:14px; padding:14px; border-radius:15px; color:#fff; background:linear-gradient(135deg,#07536a,#167e86); }
+    .bay-number { width:57px; height:57px; display:grid; place-items:center; border:2px solid #ffffff78; border-radius:16px; font-weight:800; font-size:1.65rem; }
+    .location strong { display:block; font-size:1.1rem; }
+    .location span { color:#d7f4f2; font-size:.88rem; }
+    .map-title { display:flex; justify-content:space-between; align-items:baseline; margin:19px 0 8px; }
+    .map-title b { font-size:.95rem; } .map-title span { color:var(--muted); font-size:.82rem; }
+    .bay-map { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; }
+    .bay { min-height:63px; padding-top:8px; border:1px solid #c7d5d3; border-radius:9px; color:#607274; background:#eff4f3; text-align:center; font-size:.76rem; font-weight:800; }
+    .bay b { display:block; margin-bottom:2px; font-size:1rem; } .bay.active { color:#073d43; border-color:#d7a623; background:var(--sun); box-shadow:0 0 0 2px #f4c95d66; }
+    .meta { margin:15px 0 0; color:var(--muted); font-size:.88rem; }
+    .empty { text-align:center; padding:27px 12px; color:var(--muted); }
+    footer { padding:23px 4px 0; color:var(--muted); font-size:.76rem; text-align:center; }
+  </style>
+</head>
+<body>
+  <main>
+    <header><div class="mark">💡</div><div><h1>Philips Planogram Finder</h1><p>50-595 • 28-foot light-bulb display</p></div></header>
+    <section class="card" aria-label="Product lookup">
+      <label for="last4">Find an item</label>
+      <p class="hint">Scan its UPC barcode, enter a full UPC, or type the last four digits.</p>
+      <div class="entry"><input id="last4" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="Last 4 digits" aria-label="UPC or last four digits"><button id="find">Find</button></div>
+      <button id="scan" class="secondary">Scan barcode with camera</button>
+      <div id="camera" class="camera hidden"><video id="video" playsinline muted></video><div class="camera-bar" id="cameraStatus">Point the camera at the barcode.</div></div>
+      <div id="notice" role="status" aria-live="polite">Ready for a lookup.</div>
+    </section>
+    <section id="result" class="card result hidden" aria-live="polite"></section>
+    <section id="empty" class="card result empty">Search by the final four UPC digits to see exactly which of the seven bays holds the product.</section>
+    <footer>261 planogram locations • Data stored on this device after first load</footer>
+  </main>
+  <script src="./data.js"></script>
+  <script>
+    const data = window.PLANOGRAM_DATA || [];
+    const index = new Map(data.filter(x => x.last4).map(x => [x.last4, x]));
+    const input = document.querySelector('#last4'), notice = document.querySelector('#notice');
+    const result = document.querySelector('#result'), empty = document.querySelector('#empty');
+    const camera = document.querySelector('#camera'), video = document.querySelector('#video'), cameraStatus = document.querySelector('#cameraStatus');
+    let stream, scanning = false, detector;
+    const digits = value => String(value || '').replace(/\D/g, '');
+    const lastFour = value => { const raw = digits(value); return raw ? raw.slice(-4).padStart(4, '0') : ''; };
+    function show(item) {
+      stopCamera();
+      if (!item) { result.classList.add('hidden'); empty.classList.remove('hidden'); return; }
+      empty.classList.add('hidden'); result.classList.remove('hidden');
+      const boxes = Array.from({length:7}, (_, i) => `<div class="bay ${i + 1 === item.bay ? 'active' : ''}"><b>${i + 1}</b>${i + 1 === item.bay ? 'Here' : 'Bay'}</div>`).join('');
+      result.innerHTML = `<p class="eyebrow">Match found</p><h2 class="product">${escapeHtml(item.description)}</h2><div class="ids"><span class="pill">SKU ${escapeHtml(item.sku)}</span><span class="pill">Last4 ${escapeHtml(item.last4)}</span><span class="pill">LOC ${item.loc}</span></div><div class="location"><div class="bay-number">${item.bay}</div><div><strong>Bay ${item.bay} of 7</strong><span>Count left to right across the 28-foot display.</span></div></div><div class="map-title"><b>Display position</b><span>Bay 1 = leftmost</span></div><div class="bay-map">${boxes}</div><p class="meta">Planogram location ${item.loc} • ${item.facings} facing${item.facings === '1' ? '' : 's'} • quantity ${item.qty}</p>`;
+    }
+    function escapeHtml(value) { const div = document.createElement('div'); div.textContent = value; return div.innerHTML; }
+    function lookup(value) {
+      const key = lastFour(value);
+      if (!key) { notice.textContent = 'Enter a UPC or up to four final digits.'; show(null); return; }
+      const item = index.get(key);
+      if (item) { input.value = key; notice.textContent = `Found Last4 ${key}.`; show(item); }
+      else { notice.textContent = `No item in this planogram ends in ${key}.`; show(null); }
+    }
+    document.querySelector('#find').addEventListener('click', () => lookup(input.value));
+    input.addEventListener('keydown', event => { if (event.key === 'Enter') lookup(input.value); });
+    function stopCamera() { scanning = false; if (stream) stream.getTracks().forEach(track => track.stop()); stream = null; camera.classList.add('hidden'); }
+    async function startCamera() {
+      if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { notice.textContent = 'Camera barcode scanning is not available here. Type the Last4 instead.'; return; }
+      try {
+        const supported = await BarcodeDetector.getSupportedFormats();
+        const wanted = ['upc_a','ean_13','ean_8','code_128'].filter(format => supported.includes(format));
+        if (!wanted.length) throw new Error('No supported UPC format');
+        detector = new BarcodeDetector({formats:wanted});
+        stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+        video.srcObject = stream; await video.play(); camera.classList.remove('hidden'); scanning = true; cameraStatus.textContent = 'Point the camera at the barcode.'; scanLoop();
+      } catch (error) { stopCamera(); notice.textContent = 'Could not start the camera. Allow camera access, or type the Last4.'; }
+    }
+    async function scanLoop() {
+      if (!scanning) return;
+      try { const codes = await detector.detect(video); if (codes.length) { const raw = codes[0].rawValue; input.value = lastFour(raw); notice.textContent = `Scanned ${raw}.`; lookup(raw); return; } }
+      catch (_) { cameraStatus.textContent = 'Trying to read the barcode…'; }
+      window.setTimeout(scanLoop, 220);
+    }
+    document.querySelector('#scan').addEventListener('click', () => scanning ? stopCamera() : startCamera());
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  </script>
+</body>
+</html>
