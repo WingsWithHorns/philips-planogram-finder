@@ -45,6 +45,20 @@
     .bay b { display:block; margin-bottom:2px; font-size:1rem; } .bay.active { color:#073d43; border-color:#d7a623; background:var(--sun); box-shadow:0 0 0 2px #f4c95d66; }
     .meta { margin:15px 0 0; color:var(--muted); font-size:.88rem; }
     .empty { text-align:center; padding:27px 12px; color:var(--muted); }
+    .batch-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .batch-head h2 { margin:0; font-size:1.15rem; }
+    .count { min-width:36px; height:36px; display:grid; place-items:center; border-radius:999px; background:var(--navy); color:#fff; font-weight:800; }
+    .hint { margin:11px 0 13px; color:var(--muted); font-size:.9rem; line-height:1.35; }
+    .batch-list { display:grid; gap:8px; }
+    .batch-row { display:grid; grid-template-columns:31px 58px minmax(0,1fr); gap:9px; align-items:start; padding:10px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+    .batch-order { color:var(--muted); font-weight:800; padding-top:2px; }
+    .batch-last4 { color:var(--blue); font-weight:900; letter-spacing:.04em; padding-top:2px; }
+    .batch-product { min-width:0; font-size:.89rem; line-height:1.25; }
+    .batch-product strong, .batch-product span { display:block; }
+    .batch-product span { color:var(--muted); margin-top:2px; }
+    .batch-empty { padding:15px; border:1px dashed var(--line); border-radius:10px; color:var(--muted); text-align:center; font-size:.9rem; }
+    .batch-actions { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:14px; }
+    .batch-actions button, .batch-actions .secondary { margin:0; }
     footer { padding:23px 4px 0; color:var(--muted); font-size:.76rem; text-align:center; }
   </style>
 </head>
@@ -55,11 +69,18 @@
       <label for="last4">Find an item</label>
       <p class="hint">Scan its UPC barcode, enter a full UPC, or type the last four digits.</p>
       <div class="entry"><input id="last4" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="Last 4 digits" aria-label="UPC or last four digits"><button id="find">Find</button></div>
-      <button id="scan" class="secondary">Scan barcode with camera</button>
+      <button id="scan" class="secondary">Scan one barcode with camera</button>
+      <button id="batchScan" class="secondary">Scan a sticker sheet</button>
       <div id="camera" class="camera hidden"><video id="video" playsinline muted></video><div class="camera-bar" id="cameraStatus">Point the camera at the barcode.</div></div>
       <div id="notice" role="status" aria-live="polite">Ready for a lookup.</div>
     </section>
     <section id="result" class="card result hidden" aria-live="polite"></section>
+    <section id="batch" class="card result hidden" aria-live="polite">
+      <div class="batch-head"><div><p class="eyebrow">Sticker-sheet batch</p><h2>Codes found</h2></div><span id="batchCount" class="count">0</span></div>
+      <p class="hint">Keep the sheet in view or slowly sweep across it. Codes collect automatically and sort from top to bottom.</p>
+      <div id="batchList" class="batch-list"></div>
+      <div class="batch-actions"><button id="finishBatch">Finish scanning</button><button id="clearBatch" class="secondary">Clear list</button></div>
+    </section>
     <section id="empty" class="card result empty">Search by the final four UPC digits to see exactly which of the seven bays holds the product.</section>
     <footer>261 planogram locations • Data stored on this device after first load</footer>
   </main>
@@ -70,7 +91,9 @@
     const input = document.querySelector('#last4'), notice = document.querySelector('#notice');
     const result = document.querySelector('#result'), empty = document.querySelector('#empty');
     const camera = document.querySelector('#camera'), video = document.querySelector('#video'), cameraStatus = document.querySelector('#cameraStatus');
-    let stream, scanning = false, detector;
+    const batch = document.querySelector('#batch'), batchList = document.querySelector('#batchList'), batchCount = document.querySelector('#batchCount');
+    let stream, scanning = false, detector, scanMode = 'single';
+    const batchItems = new Map();
     const digits = value => String(value || '').replace(/\D/g, '');
     const lastFour = value => { const raw = digits(value); return raw ? raw.slice(-4).padStart(4, '0') : ''; };
     function show(item) {
@@ -90,25 +113,116 @@
     }
     document.querySelector('#find').addEventListener('click', () => lookup(input.value));
     input.addEventListener('keydown', event => { if (event.key === 'Enter') lookup(input.value); });
-    function stopCamera() { scanning = false; if (stream) stream.getTracks().forEach(track => track.stop()); stream = null; camera.classList.add('hidden'); }
-    async function startCamera() {
-      if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) { notice.textContent = 'Camera barcode scanning is not available here. Type the Last4 instead.'; return; }
+    function stopCamera() {
+      scanning = false;
+      if (stream) stream.getTracks().forEach(track => track.stop());
+      stream = null;
+      camera.classList.add('hidden');
+    }
+    function codePosition(code) {
+      const points = Array.from(code.cornerPoints || []);
+      const box = code.boundingBox || {};
+      const xs = points.map(point => Number(point.x)).filter(Number.isFinite);
+      const ys = points.map(point => Number(point.y)).filter(Number.isFinite);
+      return {
+        x: Number.isFinite(Number(box.x)) ? Number(box.x) : (xs.length ? Math.min(...xs) : 0),
+        y: Number.isFinite(Number(box.y)) ? Number(box.y) : (ys.length ? Math.min(...ys) : 0)
+      };
+    }
+    function orderedBatchItems() {
+      return [...batchItems.values()].sort((a, b) => {
+        if (Math.abs(a.y - b.y) > 28) return a.y - b.y;
+        return a.x - b.x;
+      });
+    }
+    function renderBatch() {
+      const items = orderedBatchItems();
+      batch.classList.remove('hidden');
+      batchCount.textContent = items.length;
+      if (!items.length) {
+        batchList.innerHTML = '<div class="batch-empty">No codes yet. Point the camera at the sticker sheet.</div>';
+        return;
+      }
+      batchList.innerHTML = items.map((entry, position) => {
+        const details = entry.item
+          ? '<strong>' + escapeHtml(entry.item.sku) + ' · Bay ' + escapeHtml(entry.item.bay) + '</strong><span>' + escapeHtml(entry.item.description) + '</span>'
+          : '<strong>Not in this planogram</strong><span>UPC ' + escapeHtml(entry.raw) + '</span>';
+        return '<div class="batch-row"><div class="batch-order">' + (position + 1) + '</div><div class="batch-last4">' + escapeHtml(entry.last4) + '</div><div class="batch-product">' + details + '</div></div>';
+      }).join('');
+    }
+    function addBatchCode(code) {
+      const raw = String(code.rawValue || '');
+      const last4 = lastFour(raw);
+      if (!last4) return;
+      const key = digits(raw) || last4;
+      const position = codePosition(code);
+      const existing = batchItems.get(key);
+      if (existing) {
+        const seen = existing.seen + 1;
+        existing.x = (existing.x * existing.seen + position.x) / seen;
+        existing.y = (existing.y * existing.seen + position.y) / seen;
+        existing.seen = seen;
+      } else {
+        batchItems.set(key, { raw, last4, item: index.get(last4) || null, x: position.x, y: position.y, seen: 1 });
+      }
+      renderBatch();
+    }
+    async function startCamera(mode = 'single') {
+      if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
+        notice.textContent = 'Camera scanning is not supported in this browser. Enter the last 4 digits instead.';
+        return;
+      }
       try {
         const supported = await BarcodeDetector.getSupportedFormats();
-        const wanted = ['upc_a','ean_13','ean_8','code_128'].filter(format => supported.includes(format));
-        if (!wanted.length) throw new Error('No supported UPC format');
-        detector = new BarcodeDetector({formats:wanted});
-        stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
-        video.srcObject = stream; await video.play(); camera.classList.remove('hidden'); scanning = true; cameraStatus.textContent = 'Point the camera at the barcode.'; scanLoop();
-      } catch (error) { stopCamera(); notice.textContent = 'Could not start the camera. Allow camera access, or type the Last4.'; }
+        const wanted = ['upc_a','ean_13','ean_8','code_128'].filter(x => supported.includes(x));
+        detector = new BarcodeDetector({ formats: wanted.length ? wanted : supported });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        scanMode = mode;
+        video.srcObject = stream; await video.play(); camera.classList.remove('hidden'); scanning = true;
+        cameraStatus.textContent = mode === 'batch' ? 'Collecting barcodes from the sheet…' : 'Looking for a barcode…';
+        scanLoop();
+      } catch (error) {
+        notice.textContent = 'Camera access was unavailable. Enter the last 4 digits instead.';
+        stopCamera();
+      }
     }
     async function scanLoop() {
       if (!scanning) return;
-      try { const codes = await detector.detect(video); if (codes.length) { const raw = codes[0].rawValue; input.value = lastFour(raw); notice.textContent = `Scanned ${raw}.`; lookup(raw); return; } }
-      catch (_) { cameraStatus.textContent = 'Trying to read the barcode…'; }
+      try {
+        const codes = await detector.detect(video);
+        if (scanMode === 'batch') {
+          codes.forEach(addBatchCode);
+          cameraStatus.textContent = batchItems.size ? 'Collecting ' + batchItems.size + ' code' + (batchItems.size === 1 ? '' : 's') + '…' : 'Looking for barcodes on the sheet…';
+        } else if (codes.length) {
+          const raw = codes[0].rawValue;
+          input.value = lastFour(raw);
+          notice.textContent = 'Barcode scanned.';
+          lookup(raw);
+          return;
+        }
+      } catch (error) { /* Try again on the next frame. */ }
       window.setTimeout(scanLoop, 220);
     }
-    document.querySelector('#scan').addEventListener('click', () => scanning ? stopCamera() : startCamera());
+    document.querySelector('#find').addEventListener('click', () => lookup(input.value));
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') lookup(input.value); });
+    document.querySelector('#scan').addEventListener('click', () => {
+      if (scanning) stopCamera(); else startCamera('single');
+    });
+    document.querySelector('#batchScan').addEventListener('click', () => {
+      if (scanning && scanMode === 'batch') { stopCamera(); return; }
+      stopCamera();
+      batchItems.clear();
+      renderBatch();
+      startCamera('batch');
+    });
+    document.querySelector('#finishBatch').addEventListener('click', () => {
+      stopCamera();
+      notice.textContent = batchItems.size ? 'Sticker-sheet scan complete.' : 'No barcodes were collected.';
+    });
+    document.querySelector('#clearBatch').addEventListener('click', () => {
+      batchItems.clear();
+      renderBatch();
+    });
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
   </script>
 </body>
