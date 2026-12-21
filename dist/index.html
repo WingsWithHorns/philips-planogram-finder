@@ -59,6 +59,15 @@
     .batch-empty { padding:15px; border:1px dashed var(--line); border-radius:10px; color:var(--muted); text-align:center; font-size:.9rem; }
     .batch-actions { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:14px; }
     .batch-actions button, .batch-actions .secondary { margin:0; }
+    .planogram { margin-top:17px; padding-top:15px; border-top:1px solid var(--line); }
+    .planogram-heading { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-bottom:9px; }
+    .planogram-heading b { font-size:.96rem; }
+    .planogram-heading span { color:var(--muted); font-size:.8rem; }
+    .planogram-frame { position:relative; overflow:auto; max-height:72vh; border:1px solid var(--line); border-radius:10px; background:#fff; box-shadow:0 3px 11px rgba(20,48,75,.08); }
+    .planogram-canvas { position:relative; min-width:760px; }
+    .planogram-frame img { display:block; width:100%; height:auto; }
+    .spot { position:absolute; box-sizing:border-box; border:3px solid #ef4444; border-radius:5px; background:rgba(239,68,68,.18); box-shadow:0 0 0 2px rgba(255,255,255,.8), 0 1px 8px rgba(127,29,29,.45); pointer-events:none; }
+    .spot-label { position:absolute; left:0; top:0; transform:translate(-2px,-105%); padding:3px 6px; border-radius:5px 5px 5px 0; background:#dc2626; color:#fff; font-size:.7rem; font-weight:900; white-space:nowrap; letter-spacing:.02em; }
     footer { padding:23px 4px 0; color:var(--muted); font-size:.76rem; text-align:center; }
   </style>
 </head>
@@ -85,8 +94,10 @@
     <footer>261 planogram locations • Data stored on this device after first load</footer>
   </main>
   <script src="./data.js"></script>
+  <script src="./spots.js"></script>
   <script>
     const data = window.PLANOGRAM_DATA || [];
+    const spots = window.PLANOGRAM_SPOTS || {};
     const index = new Map(data.filter(x => x.last4).map(x => [x.last4, x]));
     const input = document.querySelector('#last4'), notice = document.querySelector('#notice');
     const result = document.querySelector('#result'), empty = document.querySelector('#empty');
@@ -100,8 +111,11 @@
       stopCamera();
       if (!item) { result.classList.add('hidden'); empty.classList.remove('hidden'); return; }
       empty.classList.add('hidden'); result.classList.remove('hidden');
-      const boxes = Array.from({length:7}, (_, i) => `<div class="bay ${i + 1 === item.bay ? 'active' : ''}"><b>${i + 1}</b>${i + 1 === item.bay ? 'Here' : 'Bay'}</div>`).join('');
-      result.innerHTML = `<p class="eyebrow">Match found</p><h2 class="product">${escapeHtml(item.description)}</h2><div class="ids"><span class="pill">SKU ${escapeHtml(item.sku)}</span><span class="pill">Last4 ${escapeHtml(item.last4)}</span><span class="pill">LOC ${item.loc}</span></div><div class="location"><div class="bay-number">${item.bay}</div><div><strong>Bay ${item.bay} of 7</strong><span>Count left to right across the 28-foot display.</span></div></div><div class="map-title"><b>Display position</b><span>Bay 1 = leftmost</span></div><div class="bay-map">${boxes}</div><p class="meta">Planogram location ${item.loc} • ${item.facings} facing${item.facings === '1' ? '' : 's'} • quantity ${item.qty}</p>`;
+      const boxes = Array.from({length:7}, (_, i) => '<div class="bay ' + (i + 1 === item.bay ? 'active' : '') + '"><b>' + (i + 1) + '</b>' + (i + 1 === item.bay ? 'Here' : 'Bay') + '</div>').join('');
+      const spot = spots[item.sku];
+      const mark = spot ? '<div class="spot" style="left:' + (spot.x / 612 * 100).toFixed(3) + '%;top:' + (spot.y / 792 * 100).toFixed(3) + '%;width:' + Math.max(spot.w / 612 * 100 + 2, 8).toFixed(3) + '%;height:' + Math.max(spot.h / 792 * 100 + 1.5, 2.4).toFixed(3) + '%"><span class="spot-label">SKU ' + escapeHtml(item.sku) + '</span></div>' : '';
+      const visual = '<div class="planogram"><div class="planogram-heading"><b>Planogram page - Bay ' + item.bay + '</b><span>Red box = this SKU</span></div><div class="planogram-frame"><div class="planogram-canvas"><img src="./assets/planogram/bay-' + item.bay + '.jpg" alt="Planogram page for bay ' + item.bay + ', with SKU ' + escapeHtml(item.sku) + ' highlighted.">' + mark + '</div></div></div>';
+      result.innerHTML = '<p class="eyebrow">Match found</p><h2 class="product">' + escapeHtml(item.description) + '</h2><div class="ids"><span class="pill">SKU ' + escapeHtml(item.sku) + '</span><span class="pill">Last4 ' + escapeHtml(item.last4) + '</span><span class="pill">LOC ' + item.loc + '</span></div><div class="location"><div class="bay-number">' + item.bay + '</div><div><strong>Bay ' + item.bay + ' of 7</strong><span>Count left to right across the 28-foot display.</span></div></div><div class="map-title"><b>Display position</b><span>Bay 1 = leftmost</span></div><div class="bay-map">' + boxes + '</div><p class="meta">Planogram location ' + item.loc + ' • ' + item.facings + ' facing' + (item.facings === '1' ? '' : 's') + ' • quantity ' + item.qty + '</p>' + visual;
     }
     function escapeHtml(value) { const div = document.createElement('div'); div.textContent = value; return div.innerHTML; }
     function lookup(value) {
