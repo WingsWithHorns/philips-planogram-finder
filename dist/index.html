@@ -63,11 +63,12 @@
     .planogram-heading { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-bottom:9px; }
     .planogram-heading b { font-size:.96rem; }
     .planogram-heading span { color:var(--muted); font-size:.8rem; }
+    .find-sku { margin:0 0 9px; padding:8px 10px; border-radius:8px; background:#fef3c7; color:#7c2d12; font-weight:900; letter-spacing:.04em; text-align:center; }
     .planogram-frame { position:relative; overflow:auto; max-height:72vh; border:1px solid var(--line); border-radius:10px; background:#fff; box-shadow:0 3px 11px rgba(20,48,75,.08); }
     .planogram-canvas { position:relative; min-width:760px; }
     .planogram-frame a { display:block; }
     .planogram-frame img { display:block; width:100%; height:auto; }
-    .spot { position:absolute; box-sizing:border-box; border:3px solid #ef4444; border-radius:5px; background:rgba(239,68,68,.18); box-shadow:0 0 0 2px rgba(255,255,255,.8), 0 1px 8px rgba(127,29,29,.45); pointer-events:none; }
+    .spot { position:absolute; box-sizing:border-box; border:5px solid #e11d48; border-radius:6px; background:rgba(250,204,21,.38); box-shadow:0 0 0 2px rgba(255,255,255,.8), 0 1px 8px rgba(127,29,29,.45); pointer-events:none; }
     .spot-label { position:absolute; left:0; top:0; transform:translate(-2px,-105%); padding:3px 6px; border-radius:5px 5px 5px 0; background:#dc2626; color:#fff; font-size:.7rem; font-weight:900; white-space:nowrap; letter-spacing:.02em; }
     footer { padding:23px 4px 0; color:var(--muted); font-size:.76rem; text-align:center; }
   </style>
@@ -115,7 +116,7 @@
       const boxes = Array.from({length:7}, (_, i) => '<div class="bay ' + (i + 1 === item.bay ? 'active' : '') + '"><b>' + (i + 1) + '</b>' + (i + 1 === item.bay ? 'Here' : 'Bay') + '</div>').join('');
       const spot = spots[item.sku];
       const mark = spot ? '<div class="spot" style="left:' + (spot.x / 612 * 100).toFixed(3) + '%;top:' + (spot.y / 792 * 100).toFixed(3) + '%;width:' + Math.max(spot.w / 612 * 100 + 2, 8).toFixed(3) + '%;height:' + Math.max(spot.h / 792 * 100 + 1.5, 2.4).toFixed(3) + '%"><span class="spot-label">SKU ' + escapeHtml(item.sku) + '</span></div>' : '';
-      const visual = '<div class="planogram"><div class="planogram-heading"><b>Planogram page - Bay ' + item.bay + '</b><span>Tap image to open and zoom</span></div><div class="planogram-frame"><div class="planogram-canvas"><a href="./assets/planogram/bay-' + item.bay + '.jpg" target="_blank" rel="noopener"><img src="./assets/planogram/bay-' + item.bay + '.jpg" alt="Planogram page for bay ' + item.bay + ', with SKU ' + escapeHtml(item.sku) + ' highlighted."></a>' + mark + '</div></div></div>';
+      const visual = '<div class="planogram"><div class="planogram-heading"><b>Planogram page - Bay ' + item.bay + '</b><span>Highlighted SKU is boxed on the page</span></div><div class="find-sku">LOOK FOR SKU ' + escapeHtml(item.sku) + '</div><div class="planogram-frame"><div class="planogram-canvas"><img src="./assets/planogram/bay-' + item.bay + '.jpg" alt="Planogram page for bay ' + item.bay + ', with SKU ' + escapeHtml(item.sku) + ' highlighted.">' + mark + '</div></div></div>';
       result.innerHTML = '<p class="eyebrow">Match found</p><h2 class="product">' + escapeHtml(item.description) + '</h2><div class="ids"><span class="pill">SKU ' + escapeHtml(item.sku) + '</span><span class="pill">Last4 ' + escapeHtml(item.last4) + '</span><span class="pill">LOC ' + item.loc + '</span></div><div class="location"><div class="bay-number">' + item.bay + '</div><div><strong>Bay ' + item.bay + ' of 7</strong><span>Count left to right across the 28-foot display.</span></div></div><div class="map-title"><b>Display position</b><span>Bay 1 = leftmost</span></div><div class="bay-map">' + boxes + '</div><p class="meta">Planogram location ' + item.loc + ' • ' + item.facings + ' facing' + (item.facings === '1' ? '' : 's') + ' • quantity ' + item.qty + '</p>' + visual;
     }
     function escapeHtml(value) { const div = document.createElement('div'); div.textContent = value; return div.innerHTML; }
